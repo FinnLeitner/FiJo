@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    
+    <title>FiJo-Finanzplaner</title>
+    
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#2563eb">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="FiJo-Logo.png">
+    <link rel="icon" type="image/png" href="FiJo-Logo.png">
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --primary: #2563eb; --primary-dark: #1e40af; --secondary: #64748b; --accent: #0ea5e9;
+            --bg-body: #f1f5f9; --bg-card: #ffffff; --bg-sidebar: #0f172a;
+            --text-main: #1e293b; --text-muted: #64748b; --text-sidebar: #e2e8f0; --border-color: #e2e8f0;
+            --success: #10b981; --danger: #ef4444; --warning: #f59e0b;
+            --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05); --radius: 12px;
+        }
+        [data-theme="dark"] {
+            --bg-body: #020617; --bg-card: #1e293b; --bg-sidebar: #0f172a;
+            --text-main: #f8fafc; --text-muted: #94a3b8; --border-color: #334155; --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.5);
+        }
+        * { box-sizing: border-box; outline: none; -webkit-tap-highlight-color: transparent; }
+        body { font-family: 'Inter', sans-serif; background: var(--bg-body); color: var(--text-main); margin: 0; padding: 0; height: 100vh; display: flex; overflow: hidden; transition: background 0.3s, color 0.3s; }
+
+        .app-container { display: flex; width: 100%; height: 100%; }
+        .sidebar { width: 260px; background: var(--bg-sidebar); color: var(--text-sidebar); display: flex; flex-direction: column; padding: 20px; transition: width 0.3s; flex-shrink: 0; border-right: 1px solid rgba(255,255,255,0.05); }
+        .brand { font-size: 20px; font-weight: 700; margin-bottom: 40px; display: flex; align-items: center; gap: 12px; color: #fff; }
+        .brand-logo-sidebar { height: 40px; width: 40px; background-color: white; border-radius: 8px; padding: 2px; object-fit: contain; }
+        .nav-links { list-style: none; padding: 0; margin: 0; flex-grow: 1; overflow-y: auto; }
+        .nav-item { margin-bottom: 8px; }
+        .nav-btn { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: var(--radius); background: transparent; border: none; color: var(--text-sidebar); font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.2s; text-align: left; font-family: 'Inter', sans-serif; }
+        .nav-btn:hover { background: rgba(255,255,255, 0.1); }
+        .nav-btn.active { background: var(--primary); color: white; box-shadow: 0 4px 12px rgba(37, 99, 235, 0.4); }
+        .user-profile { border-top: 1px solid rgba(255,255,255,0.1); padding-top: 20px; display: flex; align-items: center; gap: 10px; }
+        .main-content { flex-grow: 1; overflow-y: auto; padding: 30px; background: var(--bg-body); position: relative; }
+
+        .card { background: var(--bg-card); border-radius: var(--radius); padding: 24px; box-shadow: var(--shadow-sm); margin-bottom: 24px; border: 1px solid var(--border-color); transition: transform 0.2s; }
+        h1, h2, h3 { margin-top: 0; font-weight: 600; color: var(--text-main); }
+        h2 { font-size: 24px; margin-bottom: 20px; }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+        .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+        .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; }
+        
+        .metric-card { background: var(--bg-card); padding: 20px; border-radius: var(--radius); box-shadow: var(--shadow-sm); display: flex; flex-direction: column; position: relative; overflow: hidden; border: 1px solid var(--border-color); }
+        .metric-label { font-size: 13px; color: var(--text-muted); font-weight: 500; text-transform: uppercase; letter-spacing: 0.5px; }
+        .metric-value { font-size: 28px; font-weight: 700; margin-top: 8px; color: var(--text-main); }
+        .metric-icon { position: absolute; right: 20px; top: 20px; font-size: 24px; opacity: 0.2; color: var(--text-main); }
+        .val-pos { color: var(--success); } .val-neg { color: var(--danger); }
+        .score-ring { width: 60px; height: 60px; border-radius: 50%; border: 5px solid var(--border-color); border-top-color: var(--primary); display:flex; align-items:center; justify-content:center; font-weight:bold; font-size:18px; color: var(--primary); transition: all 0.5s ease; }
+
+        input, select, textarea { width: 100%; padding: 12px 16px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-body); color: var(--text-main); font-family: 'Inter', sans-serif; font-size: 16px; margin-bottom: 10px; }
+        input:focus, select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1); }
+        .input-group { display: flex; gap: 8px; margin-bottom: 10px; } .input-group input { margin-bottom: 0; } .input-group select { width: 90px; margin-bottom: 0; flex-shrink: 0; }
+
+        .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 20px; border-radius: 8px; border: none; font-weight: 600; cursor: pointer; transition: all 0.2s; font-size: 14px; }
+        .btn-primary { background: var(--primary); color: white; width: 100%; } .btn-primary:hover { background: var(--primary-dark); transform: translateY(-1px); }
+        .btn-secondary { background: var(--secondary); color: white; }
+        .btn-danger { background: rgba(239, 68, 68, 0.1); color: var(--danger); } .btn-danger:hover { background: rgba(239, 68, 68, 0.2); }
+        .btn-sm { padding: 6px 12px; font-size: 12px; width: auto; }
+        .btn-ghost { background: transparent; color: var(--text-muted); } .btn-ghost:hover { background: rgba(125,125,125,0.1); color: var(--text-main); }
+        .btn-trash { background: rgba(239, 68, 68, 0.1); color: var(--danger); border: 1px solid rgba(239, 68, 68, 0.2); width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s ease; float: right; }
+        .btn-trash:hover { background: var(--danger); color: white; transform: scale(1.05); }
+
+        .transaction-list { display: flex; flex-direction: column; gap: 10px; }
+        .trans-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border-color); }
+        .trans-info strong { display: block; font-size: 15px; color: var(--text-main); }
+        .trans-info small { color: var(--text-muted); font-size: 12px; }
+        .trans-amount { font-weight: 600; font-size: 15px; }
+
+        .sub-tabs { display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 2px solid var(--border-color); }
+        .sub-tab { padding: 10px 20px; cursor: pointer; font-weight: 500; color: var(--text-muted); border-bottom: 2px solid transparent; margin-bottom: -2px; }
+        .sub-tab.active { border-bottom-color: var(--primary); color: var(--primary); }
+
+        #authWrapper { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--bg-body); z-index: 900; display: flex; justify-content: center; align-items: center; padding: 20px; }
+        #loginScreen, #registerScreen { width: 100%; max-width: 400px; z-index: 1000; }
+
+        .option-card { display: flex; justify-content: space-between; align-items: center; background: var(--bg-body); padding: 16px; border-radius: 12px; border: 1px solid var(--border-color); margin: 10px 0; }
+        .switch { position: relative; display: inline-block; width: 44px; height: 24px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #cbd5e1; transition: .4s; border-radius: 34px; }
+        .slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px; background-color: white; transition: .4s; border-radius: 50%; }
+        input:checked + .slider { background-color: var(--primary); } input:checked + .slider:before { transform: translateX(20px); }
+
+        .budget-item { margin-bottom: 15px; }
+        .budget-header { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 5px; color: var(--text-main); }
+        .budget-bar-bg { width: 100%; background: var(--border-color); height: 10px; border-radius: 5px; overflow: hidden; }
+        .budget-bar-fill { height: 100%; border-radius: 5px; transition: width 0.5s; }
+        .bg-ok { background: var(--success); } .bg-warn { background: var(--warning); } .bg-crit { background: var(--danger); }
+
+        .template-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 16px; margin-bottom: 24px; }
+        .template-card { background: var(--bg-body); border: 1px solid var(--border-color); border-radius: 12px; padding: 16px; text-align: center; cursor: pointer; transition: all 0.2s; color: var(--text-main); }
+        .template-card:hover { border-color: var(--primary); background: rgba(37,99,235,0.05); }
+        .template-card i { font-size: 24px; color: var(--primary); margin-bottom: 8px; }
+
+        .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; }
+        .date-filter { background: var(--bg-card); border: 1px solid var(--border-color); padding: 8px 12px; border-radius: 8px; font-family: 'Inter'; font-size: 14px; cursor: pointer; width: auto; margin: 0; color: var(--text-main); }
+        .cat-tag { display: inline-flex; align-items: center; gap: 8px; background: var(--bg-body); padding: 6px 12px; border-radius: 20px; font-size: 13px; border: 1px solid var(--border-color); margin: 0 5px 5px 0; color: var(--text-main); }
+        .cat-tag i { cursor: pointer; color: var(--text-muted); transition: color 0.2s; } .cat-tag i:hover { color: var(--danger); }
+
+        .dropzone { border: 2px dashed var(--border-color); border-radius: 12px; padding: 40px; text-align: center; color: var(--text-muted); transition: all 0.3s; cursor: pointer; background: var(--bg-body); }
+        .dropzone:hover { border-color: var(--primary); background: rgba(37, 99, 235, 0.05); color: var(--primary); }
+
+        #tutorialOverlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 2000; display: none; transition: all 0.3s; }
+        .tutorial-card { background: var(--bg-card); width: 90%; max-width: 450px; border-radius: 20px; padding: 30px; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.5); border: 2px solid var(--primary); position: absolute; left: 50%; transform: translateX(-50%); transition: top 0.5s ease, bottom 0.5s ease; z-index: 2010; }
+        
+        .tut-highlight { position: relative; z-index: 2005 !important; box-shadow: 0 0 0 4px var(--primary), 0 0 50px rgba(0,0,0,0.5) !important; background: var(--bg-card); border-radius: 12px; transition: all 0.3s ease; }
+        .nav-btn.tut-highlight { background: var(--primary) !important; color: white !important; }
+        .tut-dots { display: flex; justify-content: center; gap: 8px; margin: 20px 0; }
+        .tut-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--border-color); transition: all 0.3s; }
+        .tut-dot.active { background: var(--primary); transform: scale(1.2); }
+        .tut-controls { display: flex; gap: 10px; margin-top: 20px; }
+        
+        #toastContainer { position: fixed; top: 20px; right: 20px; z-index: 9999; }
+        .toast { background: var(--bg-sidebar); color: #fff; padding: 12px 20px; margin-bottom: 10px; border-radius: 8px; display: flex; align-items: center; gap: 10px; box-shadow: var(--shadow-md); opacity: 0; transform: translateX(100%); transition: all 0.3s; }
+        .toast.show { opacity: 1; transform: translateX(0); }
+
+        @media (max-width: 768px) {
+            .app-container { flex-direction: column; }
+            .sidebar { width: 100%; height: auto; padding: 10px; flex-direction: row; justify-content: space-between; align-items: center; }
+            .nav-links { display: none; }
+            .main-content { padding: 15px; }
+            .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="toastContainer"></div>
+
+<div id="authWrapper">
+    <div id="loginScreen" class="card">
+        <div style="text-align: center; margin-bottom: 20px;">
+            <img src="FiJo-Logo.png" alt="FiJo" style="height: 60px; margin-bottom: 15px; background:white; padding:5px; border-radius:8px;" onerror="this.style.display='none'; this.nextElementSibling.style.display='block'">
+            <h1 style="display:none; color:var(--primary); font-size:40px;">FiJo</h1>
+            <h2>Willkommen zurück</h2>
+            <p style="color: var(--text-muted);">Dein persönliches Anlagevermögen.<br><small>Created by Finn & Johan</small></p>
+        </div>
+        <input type="text" id="loginUser" placeholder="Benutzername">
+        <input type="password" id="loginPass" placeholder="Passwort">
+        <button class="btn btn-primary" onclick="login()">Anmelden</button>
+        <button class="btn btn-ghost" style="width:100%; margin-top:10px;" onclick="showRegister()">Neues Konto erstellen</button>
+    </div>
+    <div id="registerScreen" class="card" style="display:none;">
+        <div style="text-align: center; margin-bottom: 20px;"><h2>Konto erstellen</h2><p style="color: var(--text-muted);">Erstelle dein lokales Profil.</p></div>
+        <input type="text" id="regUser" placeholder="Benutzername"><input type="password" id="regPass" placeholder="Passwort"><input type="email" id="regEmail" placeholder="E-Mail (optional)">
+        <button class="btn btn-primary" onclick="register()">Registrieren</button><button class="btn btn-ghost" style="width:100%; margin-top:10px;" onclick="showLogin()">Zurück zum Login</button>
+    </div>
+</div>
+
+<div id="tutorialOverlay">
+    <div class="tutorial-card">
+        <div style="margin-bottom:20px;"><i class="fas fa-lightbulb" style="font-size:40px; color:var(--warning);"></i></div>
+        <h2 id="tutTitle" style="color:var(--text-main); margin-bottom:10px;">Willkommen!</h2>
+        <p id="tutText" style="color:var(--text-muted); line-height:1.6; font-size:15px;">...</p>
+        <div class="tut-dots" id="tutDots"></div>
+        <div class="tut-controls"><button class="btn btn-ghost" onclick="endTutorial()" style="color:var(--danger);">Beenden</button><button class="btn btn-primary" onclick="nextTutorialStep()" style="flex-grow:1;">Weiter <i class="fas fa-arrow-right"></i></button></div>
+    </div>
+</div>
+
+<div class="app-container" id="app" style="display:none;">
+    <aside class="sidebar">
+        <div class="brand">
+            <img src="FiJo-Logo.png" alt="FiJo" class="brand-logo-sidebar" onerror="this.src='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='">
+            <span>FiJo-Pro</span>
+        </div>
+        <ul class="nav-links">
+            <li class="nav-item"><button id="navDash" class="nav-btn active" onclick="switchTab('dashboard', this)"><i class="fas fa-chart-pie"></i> Dashboard</button></li>
+            <li class="nav-item"><button id="navBook" class="nav-btn" onclick="switchTab('haushalt', this)"><i class="fas fa-wallet"></i> Haushaltsbuch</button></li>
+            <li class="nav-item"><button id="navGoal" class="nav-btn" onclick="switchTab('sparziele', this)"><i class="fas fa-bullseye"></i> Ziele & Raten</button></li>
+            <li class="nav-item"><button id="navInvest" class="nav-btn" onclick="switchTab('invest', this)"><i class="fas fa-chart-line"></i> Investieren</button></li>
+            <li class="nav-item"><button id="navImport" class="nav-btn" onclick="switchTab('import', this)"><i class="fas fa-file-csv"></i> Bank-Import</button></li>
+            <li class="nav-item"><button id="navSet" class="nav-btn" onclick="switchTab('settings', this)"><i class="fas fa-sliders-h"></i> Einstellungen</button></li>
+        </ul>
+        <div class="user-profile">
+            <div style="flex-grow:1"><small style="color: var(--text-muted); display:block;">Profil</small><strong id="displayUsername" style="color: var(--text-sidebar);">User</strong></div>
+            <button class="btn btn-sm btn-danger" onclick="logout()"><i class="fas fa-sign-out-alt"></i></button>
+        </div>
+    </aside>
+
+    <main class="main-content">
+        <section id="dashboardSection">
+            <div class="top-bar">
+                <h1>Übersicht</h1>
+                <div style="display:flex; gap:10px; align-items:center;">
+                    <button class="btn btn-ghost btn-icon" onclick="toggleTheme()" title="Design wechseln"><i class="fas fa-adjust"></i></button>
+                    <select id="timeRangeFilter" class="date-filter" onchange="renderDashboard()">
+                        <option value="currentMonth">Diesen Monat</option><option value="lastMonth">Letzten Monat</option><option value="year">Dieses Jahr</option>
+                    </select>
+                </div>
+            </div>
+            <div class="grid-4" style="margin-bottom: 30px;">
+                <div class="metric-card"><span class="metric-label">Einnahmen</span><span class="metric-value val-pos" id="dashEinnahmen">0 €</span><i class="fas fa-arrow-down metric-icon"></i></div>
+                <div class="metric-card"><span class="metric-label">Ausgaben</span><span class="metric-value val-neg" id="dashAusgaben">0 €</span><i class="fas fa-arrow-up metric-icon"></i></div>
+                <div class="metric-card"><span class="metric-label">Kontostand</span><span class="metric-value" id="dashKontostand">0 €</span><i class="fas fa-scale-balanced metric-icon"></i></div>
+                <div class="metric-card" style="flex-direction:row; align-items:center; justify-content:space-between;"><div><span class="metric-label">FiJo Score</span><div style="margin-top:5px; color:var(--text-muted); font-size:12px;">Finanzielle Gesundheit</div></div><div class="score-ring" id="fijoScoreRing">0</div></div>
+            </div>
+            <div class="grid-2">
+                <div>
+                    <div class="card"><h3>Ausgaben-Mix</h3><div style="height: 250px;"><canvas id="ausgabenPieChart"></canvas></div></div>
+                    <div class="card"><h3>Cashflow Trend</h3><div style="height: 250px;"><canvas id="budgetBarChart"></canvas></div></div>
+                </div>
+                <div>
+                    <div class="card">
+                        <h3>Intelligente Budgetierung</h3>
+                        <div style="display:flex; gap:10px; margin-bottom:15px;"><select id="budgetCat" style="margin:0;"></select><input type="number" id="budgetLimit" placeholder="Limit €" style="margin:0;"><button class="btn btn-primary btn-sm" onclick="setBudget()"><i class="fas fa-plus"></i></button></div>
+                        <div id="budgetListContainer"></div>
+                    </div>
+                    <div id="cardQuickAdd" class="card" style="background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%); color:white;">
+                        <h3 style="color:white; margin-bottom:10px;"><i class="fas fa-bolt"></i> Quick-Expense</h3>
+                        <div class="input-group">
+                            <input type="text" id="quickName" placeholder="Kaffee, Döner..." style="background:rgba(255,255,255,0.2); border:none; color:white;">
+                            <input type="number" id="quickAmount" placeholder="Betrag" style="background:rgba(255,255,255,0.2); border:none; color:white;">
+                            <select id="quickCurrency" style="background:rgba(255,255,255,0.2); border:none; color:white; width:70px;"><option value="EUR">€</option><option value="USD">$</option><option value="GBP">£</option><option value="CHF">Fr</option><option value="TRY">₺</option></select>
+                        </div>
+                        <button class="btn" style="width:100%; background:white; color:var(--primary); font-weight:bold;" onclick="quickAddExpense()">Sofort buchen</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="haushaltSection" style="display:none;">
+            <div class="top-bar"><h1>Haushaltsbuch</h1><button class="btn btn-sm btn-primary" onclick="checkRecurringTransactions(true)"><i class="fas fa-sync"></i> Abos prüfen</button></div>
+            
+            <div class="sub-tabs">
+                <div class="sub-tab active" id="tabBtn-transaktionen" onclick="switchSubTab('transaktionen')">Transaktionen</div>
+                <div class="sub-tab" id="tabBtn-fixkosten" onclick="switchSubTab('fixkosten')">Wiederkehrend / Abos</div>
+            </div>
+            
+            <div id="subTab-transaktionen">
+                <div class="grid-2">
+                    <div class="card">
+                        <h3 style="color: var(--success);">Einnahme buchen</h3>
+                        <div class="transaction-form">
+                            <input type="date" id="einnahmeDate"><input type="text" id="einnahmeName" placeholder="Quelle">
+                            <div class="input-group"><input type="number" id="einnahmeBetrag" placeholder="Betrag" step="0.01"><select id="einnahmeWaehrung"><option value="EUR">EUR</option><option value="USD">USD</option><option value="GBP">GBP</option><option value="CHF">CHF</option><option value="TRY">TRY</option></select></div>
+                            <select id="einnahmeKategorie"></select><button class="btn btn-primary" style="background: var(--success);" onclick="addTransaction('einnahme')">Hinzufügen</button>
+                        </div>
+                        <hr style="border:0; border-top:1px solid var(--border-color); margin:20px 0;"><div id="einnahmenListe" class="transaction-list"></div>
+                    </div>
+                    <div class="card">
+                        <h3 style="color: var(--danger);">Ausgabe buchen</h3>
+                        <div class="transaction-form">
+                            <input type="date" id="ausgabeDate"><input type="text" id="ausgabeName" placeholder="Verwendungszweck">
+                            <div class="input-group"><input type="number" id="ausgabeBetrag" placeholder="Betrag" step="0.01"><select id="ausgabeWaehrung"><option value="EUR">EUR</option><option value="USD">USD</option><option value="GBP">GBP</option><option value="CHF">CHF</option><option value="TRY">TRY</option></select></div>
+                            <select id="ausgabeKategorie"></select><button class="btn btn-primary" style="background: var(--danger);" onclick="addTransaction('ausgabe')">Hinzufügen</button>
+                        </div>
+                        <hr style="border:0; border-top:1px solid var(--border-color); margin:20px 0;"><div id="ausgabenListe" class="transaction-list"></div>
+                    </div>
+                </div>
+            </div>
+            <div id="subTab-fixkosten" style="display:none;">
+                <div class="card">
+                    <h3>Fixkosten & Abos</h3>
+                    <div style="background: var(--bg-body); padding: 20px; border-radius: 12px; margin-bottom: 20px; border: 1px solid var(--border-color);">
+                        <div class="grid-4" style="align-items: end;"><div><label>Name</label><input type="text" id="fixName" placeholder="z.B. Netflix"></div><div><label>Betrag (€)</label><input type="number" id="fixBetrag" placeholder="15.00"></div><div><label>Kategorie</label><select id="fixKategorie"></select></div><button class="btn btn-primary" onclick="addRecurring()">Speichern</button></div>
+                    </div>
+                    <div id="recurringList" class="transaction-list"></div>
+                </div>
+            </div>
+        </section>
+
+        <section id="sparzieleSection" style="display:none;">
+            <div class="top-bar"><h1>Ziele & Raten</h1></div>
+            <div class="grid-2">
+                <div>
+                    <div class="card">
+                        <h3><i class="fas fa-piggy-bank"></i> Neues Sparziel</h3>
+                        <div id="templatesContainer" class="template-grid"></div>
+                        <div style="display:flex; gap:10px;"><input type="text" id="zielName" placeholder="Name"><input type="number" id="zielBetrag" placeholder="Ziel €"></div>
+                        <div style="display:flex; gap:10px;"><input type="number" id="zielStart" placeholder="Start €"><input type="number" id="zielRate" placeholder="Rate €"></div>
+                        <div class="option-card"><span>Auto-Save (als Abo buchen)</span><label class="switch"><input type="checkbox" id="zielAutoSave"><span class="slider"></span></label></div>
+                        <button class="btn btn-primary" onclick="addZiel()">Sparziel erstellen</button>
+                    </div>
+                    <div id="zieleContainer"></div>
+                </div>
+                <div>
+                    <div id="cardDebt" class="card" style="border:1px solid var(--danger);">
+                        <h3 style="color:var(--danger)"><i class="fas fa-calendar-check"></i> Raten-Abbezahler</h3>
+                        <p style="font-size:12px; color:var(--text-muted); margin-bottom:15px;">Erfasse Kredite oder Ratenkäufe. FiJo bucht die Rate automatisch monatlich ab.</p>
+                        <div style="display:flex; gap:10px;"><input type="text" id="debtName" placeholder="Gläubiger / Gegenstand"><input type="number" id="debtAmount" placeholder="Gesamtschuld €"></div>
+                        <div style="display:flex; gap:10px;"><input type="number" id="debtRate" placeholder="Monatl. Rate €"><input type="number" id="debtPaid" placeholder="Bereits gezahlt €" value="0"></div>
+                        <button class="btn btn-danger" onclick="addDebt()">Rate aktivieren</button>
+                    </div>
+                    <div id="debtContainer"></div>
+                </div>
+            </div>
+        </section>
+
+        <section id="investSection" style="display:none;">
+            <div class="top-bar"><h1>Investieren & Zinseszins</h1></div>
+            <div class="card">
+                <h3>Der Zinseszins-Simulator 🚀</h3>
+                <p style="color:var(--text-muted); margin-bottom:20px;">Sieh zu, wie dein Geld für dich arbeitet. Exponentielles Wachstum ist der Schlüssel.</p>
+                <div class="grid-4" style="align-items:end;"><div><label>Startkapital (€)</label><input type="number" id="invStart" value="1000"></div><div><label>Monatl. Sparrate (€)</label><input type="number" id="invRate" value="200"></div><div><label>Zins p.a. (%)</label><input type="number" id="invInterest" value="7"></div><div><label>Laufzeit (Jahre)</label><input type="number" id="invYears" value="20"></div></div>
+                <button class="btn btn-primary" style="margin-bottom:20px;" onclick="calcInterest()">Berechnen</button>
+                <div class="grid-2"><div style="height:300px;"><canvas id="investChart"></canvas></div><div style="display:flex; flex-direction:column; justify-content:center;"><div class="metric-card" style="margin-bottom:10px;"><span class="metric-label">Endkapital</span><span class="metric-value val-pos" id="invResultTotal">0 €</span></div><div class="metric-card"><span class="metric-label">Davon reine Zinsen</span><span class="metric-value" style="color:var(--primary)" id="invResultInterest">0 €</span></div><p style="margin-top:10px; font-size:13px; color:var(--text-muted);">*Annahme: Jährliche Verzinsung, reinvestiert.</p></div></div>
+            </div>
+        </section>
+
+        <section id="importSection" style="display:none;">
+            <div class="top-bar"><h1>Bank-Daten Import</h1></div>
+            <div class="card">
+                <h3>CSV Importieren</h3>
+                <p style="color:var(--text-muted);">Lade den CSV-Export deiner Bank hier hoch. FiJo kategorisiert automatisch!</p>
+                <div class="dropzone" id="dropzone" onclick="elem('csvInput').click()"><i class="fas fa-cloud-upload-alt" style="font-size:40px; margin-bottom:10px;"></i><p>Datei hier ablegen oder klicken</p><input type="file" id="csvInput" accept=".csv" style="display:none" onchange="processCSV(this)"></div>
+                <div style="margin-top:20px; padding:15px; background:var(--bg-body); border-radius:12px; font-size:13px;"><strong>Format:</strong> <code>Datum; Name; Betrag</code><br><br><button class="btn btn-sm btn-secondary" onclick="simulateCSVImport()">Demo-Import testen</button></div>
+            </div>
+        </section>
+
+        <section id="settingsSection" style="display:none;">
+            <div class="top-bar"><h1>Einstellungen</h1></div>
+            <div class="grid-2">
+                <div>
+                    <div class="card" id="cardAbout">
+                        <h3><i class="fas fa-user-friends"></i> Über FiJo</h3>
+                        <p style="font-size:15px; margin-bottom:10px;">FiJo steht für <strong>Fi</strong>nn & <strong>Jo</strong>han.</p>
+                        <div style="border-left:4px solid var(--primary); padding-left:15px; margin:15px 0; font-style:italic; color:var(--text-muted);"><strong>Das Anlagevermögen.</strong><br>Vermögenswerte, die langfristig bleiben.</div>
+                    </div>
+                    <div class="card">
+                        <h3>Kategorien</h3>
+                        <div style="display:flex; gap:10px; margin-bottom:10px;"><input type="text" id="newCatIn" placeholder="Neue Einnahme..."><button class="btn btn-primary btn-sm" onclick="addCustomCategory('In')">+</button></div><div id="listCatIn" style="margin-bottom:20px;"></div>
+                        <div style="display:flex; gap:10px; margin-bottom:10px;"><input type="text" id="newCatOut" placeholder="Neue Ausgabe..."><button class="btn btn-primary btn-sm" onclick="addCustomCategory('Out')">+</button></div><div id="listCatOut"></div>
+                    </div>
+                </div>
+                <div>
+                    <div id="cardTools" class="card">
+                        <h3><i class="fas fa-tools"></i> FiJo Tools</h3>
+                        <div class="option-card" style="display:block;"><strong style="color:var(--primary)"><i class="fas fa-file-pdf"></i> Abo-Kündigungs-Generator</strong><div style="display:flex; gap:5px; margin-top:10px;"><input type="text" id="aboName" placeholder="Partner"><input type="text" id="aboId" placeholder="ID"></div><button class="btn btn-secondary" style="width:100%;" onclick="generateCancellationPDF()">PDF Erstellen</button></div>
+                        <div class="option-card"><div><strong style="display:block; font-size:14px;"><i class="fas fa-info-circle"></i> Hilfe & Intro</strong><small style="color:var(--text-muted)">Zeige das Tutorial erneut an.</small></div><button class="btn btn-ghost" onclick="startTutorial(true)">Starten</button></div>
+                        <div class="option-card" id="installBtnContainer" style="display:none;"><div><strong style="display:block; font-size:14px;"><i class="fas fa-download"></i> App installieren</strong></div><button class="btn btn-primary" onclick="installPWA()">Installieren</button></div>
+                    </div>
+                    <div class="card">
+                        <h3>Daten</h3>
+                        <button class="btn btn-secondary" onclick="exportData()" style="width:100%; margin-bottom:10px;"><i class="fas fa-download"></i> Backup</button>
+                        <div style="position:relative; overflow:hidden; width:100%;"><button class="btn btn-ghost" style="width:100%; border: 1px dashed var(--border-color);"><i class="fas fa-upload"></i> Backup laden</button><input type="file" id="importFile" onchange="importData(this)" style="position:absolute; top:0; left:0; width:100%; height:100%; opacity:0; cursor:pointer;"></div>
+                        <div style="margin-top:30px; border-top:1px solid var(--border-color); padding-top:20px;"><button class="btn btn-danger" onclick="resetAllData()">Löschen</button></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+</div>
+
+<script>
+const KEYS = { USERS: 'fm_users', DATA: 'fm_data', CURR_USER: 'fm_curr', THEME: 'fm_theme', TUTORIAL: 'fm_tutorial_done' };
+const DEFAULT_CATS = { In: ['Gehalt', 'Nebenjob', 'Dividenden', 'Geschenk'], Out: ['Wohnen', 'Lebensmittel', 'Transport', 'Freizeit', 'Versicherung', 'Sparen', 'Technik', 'Schuldentilgung'] };
+const RATES = { 'EUR': 1, 'USD': 1.09, 'GBP': 0.85, 'CHF': 0.95, 'TRY': 33.50 };
+
+let currentUser = null, userData = {}, tempRegData = {}, chartPie = null, chartBar = null, chartInvest = null, deferredPrompt; 
+const elem = (id) => document.getElementById(id);
+const formatMoney = (n) => new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(n);
+const simpleHash = (s) => btoa(s + "SALT123"); 
+const todayStr = () => new Date().toISOString().split('T')[0];
+const getMonthStr = (dateObj) => `${dateObj.getFullYear()}-${String(dateObj.getMonth()+1).padStart(2,'0')}`;
+
+function save() { if(currentUser) { const all=JSON.parse(localStorage.getItem(KEYS.DATA)||'{}'); all[currentUser]=userData; localStorage.setItem(KEYS.DATA, JSON.stringify(all)); } }
+function toast(msg, type='info') { const t=document.createElement('div'); t.className=`toast show`; t.style.borderLeft=`4px solid ${type==='error'?'var(--danger)':'var(--success)'}`; t.innerHTML=`<span>${msg}</span>`; elem('toastContainer').appendChild(t); setTimeout(()=>t.remove(), 3000); }
+function initTheme() { document.documentElement.setAttribute('data-theme', localStorage.getItem(KEYS.THEME)||'light'); }
+function toggleTheme() { const n=document.documentElement.getAttribute('data-theme')==='light'?'dark':'light'; document.documentElement.setAttribute('data-theme', n); localStorage.setItem(KEYS.THEME, n); }
+
+function init() {
+    initTheme();
+    const storedUser = localStorage.getItem(KEYS.CURR_USER);
+    if(storedUser) { currentUser = storedUser; elem('authWrapper').style.display='none'; elem('app').style.display='flex'; setTimeout(loadUserData, 50); }
+    else { elem('authWrapper').style.display='flex'; elem('app').style.display='none'; }
+}
+
+function loadUserData() {
+    if(!currentUser) return;
+    const all = JSON.parse(localStorage.getItem(KEYS.DATA)||'{}');
+    userData = { transaktionen:[], recurring:[], ziele:[], debts:[], budgets:{}, processedMonths:[], categories:JSON.parse(JSON.stringify(DEFAULT_CATS)), ...all[currentUser] };
+    if(!userData.categories.In) userData.categories = JSON.parse(JSON.stringify(DEFAULT_CATS));
+    elem('displayUsername').innerText = currentUser; elem('einnahmeDate').value = todayStr(); elem('ausgabeDate').value = todayStr();
+    refreshAllDropdowns(); renderCategoriesInSettings(); checkRecurringTransactions(); renderAll();
+    if(!localStorage.getItem(KEYS.TUTORIAL+'_'+currentUser)) setTimeout(()=>startTutorial(), 500);
+}
+
+function login() { const u=elem('loginUser').value.trim(), p=elem('loginPass').value; const users=JSON.parse(localStorage.getItem(KEYS.USERS)||'{}'); if(users[u] && users[u]===simpleHash(p)) { currentUser=u; localStorage.setItem(KEYS.CURR_USER, u); elem('authWrapper').style.display='none'; elem('app').style.display='flex'; setTimeout(()=>{loadUserData(); toast('Angemeldet');},50); } else toast('Daten falsch', 'error'); }
+
+function register() {
+    const u = elem('regUser').value.trim();
+    const p = elem('regPass').value;
+    const e = elem('regEmail').value.trim();
+    if (!u || !p) return toast('Benutzername & Passwort fehlen', 'error');
+    const users = JSON.parse(localStorage.getItem(KEYS.USERS) || '{}');
+    if (users[u]) return toast('Benutzername vergeben', 'error');
+    users[u] = simpleHash(p);
+    localStorage.setItem(KEYS.USERS, JSON.stringify(users));
+    const allData = JSON.parse(localStorage.getItem(KEYS.DATA) || '{}');
+    allData[u] = { transaktionen: [], recurring: [], ziele: [], debts: [], budgets: {}, processedMonths: [], email: e, categories: JSON.parse(JSON.stringify(DEFAULT_CATS)) };
+    localStorage.setItem(KEYS.DATA, JSON.stringify(allData));
+    toast('Konto erstellt! Bitte anmelden.');
+    showLogin();
+    elem('regUser').value = ''; elem('regPass').value = ''; elem('regEmail').value = '';
+}
+
+function logout() { currentUser=null; localStorage.removeItem(KEYS.CURR_USER); location.reload(); }
+function showRegister() { elem('loginScreen').style.display='none'; elem('registerScreen').style.display='block'; }
+function showLogin() { elem('loginScreen').style.display='block'; elem('registerScreen').style.display='none'; }
+
+function switchSubTab(targetId) {
+    elem('subTab-transaktionen').style.display = 'none';
+    elem('subTab-fixkosten').style.display = 'none';
+    document.querySelectorAll('.sub-tab').forEach(b => b.classList.remove('active'));
+    elem('subTab-' + targetId).style.display = 'block';
+    elem('tabBtn-' + targetId).classList.add('active');
+}
+
+const tutorialSteps = [
+    { title: "Willkommen beim FiJo-Finanzplaner!", text: "Dein persönlicher Finanzmanager. Wir zeigen dir kurz die wichtigsten Funktionen.", target: null, tab: 'dashboard' },
+    { title: "Das Dashboard", text: "Deine Übersicht über Einnahmen, Ausgaben und deinen FiJo-Score.", target: 'navDash', tab: 'dashboard' },
+    { title: "Raten & Ziele", text: "Hier verwaltest du Sparziele und deine monatlichen Raten-Abbezahlungen.", target: 'navGoal', tab: 'sparziele' }
+];
+let currentTutStep = 0;
+function startTutorial(force = false) {
+    if(!force && localStorage.getItem(KEYS.TUTORIAL + '_' + currentUser)) return;
+    currentTutStep = 0; elem('tutorialOverlay').style.display = 'flex'; renderTutorialStep();
+}
+function renderTutorialStep() {
+    document.querySelectorAll('.tut-highlight').forEach(el => el.classList.remove('tut-highlight'));
+    const s = tutorialSteps[currentTutStep];
+    const card = document.querySelector('.tutorial-card');
+    if(s.tab) { const btnMap = { 'dashboard': 'navDash', 'haushalt': 'navBook', 'sparziele': 'navGoal', 'settings': 'navSet' }; if(btnMap[s.tab]) switchTab(s.tab, elem(btnMap[s.tab])); }
+    elem('tutTitle').innerText = s.title; elem('tutText').innerText = s.text;
+    const dotsC = elem('tutDots'); dotsC.innerHTML = '';
+    tutorialSteps.forEach((_, i) => { const d = document.createElement('div'); d.className = `tut-dot ${i === currentTutStep ? 'active' : ''}`; dotsC.appendChild(d); });
+    card.style.top = ''; card.style.bottom = ''; 
+    if(s.target && elem(s.target)) {
+        const el = elem(s.target); el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('tut-highlight');
+        const rect = el.getBoundingClientRect();
+        if(rect.top + rect.height / 2 < window.innerHeight / 2) { card.style.bottom = '20px'; card.style.top = 'auto'; } else { card.style.top = '20px'; card.style.bottom = 'auto'; }
+    } else { card.style.top = '50%'; card.style.transform = 'translate(-50%, -50%)'; }
+}
+function nextTutorialStep() { document.querySelectorAll('.tut-highlight').forEach(el => el.classList.remove('tut-highlight')); currentTutStep++; if(currentTutStep >= tutorialSteps.length) { endTutorial(); } else { renderTutorialStep(); } }
+function endTutorial() {
+    document.querySelectorAll('.tut-highlight').forEach(el => el.classList.remove('tut-highlight'));
+    elem('tutorialOverlay').style.display = 'none'; localStorage.setItem(KEYS.TUTORIAL + '_' + currentUser, 'true'); switchTab('dashboard', elem('navDash'));
+    const card = document.querySelector('.tutorial-card'); card.style.transform = 'translateX(-50%)';
+}
+
+function convertToEur(amount, currency) {
+    if(currency === 'EUR') return amount;
+    const rate = RATES[currency] || 1;
+    return amount / rate; 
+}
+
+function addTransaction(type, isAuto=false, data=null) {
+    let name, rawAmount, cat, date, currency = 'EUR';
+    if(isAuto && data) { name=data.name; rawAmount=data.amount; cat=data.category; date=todayStr(); }
+    else { name=elem(`${type}Name`).value; rawAmount=parseFloat(elem(`${type}Betrag`).value); cat=elem(`${type}Kategorie`).value; date=elem(`${type}Date`).value; if(elem(`${type}Waehrung`)) currency=elem(`${type}Waehrung`).value; }
+    if(!name||isNaN(rawAmount)||rawAmount<=0) return toast('Fehler', 'error');
+    const amountEur = convertToEur(rawAmount, currency);
+    userData.transaktionen.push({ id:Date.now()+Math.random(), date, name, amount:amountEur, cat, type, originalAmount:rawAmount, currency });
+    userData.transaktionen.sort((a,b)=>new Date(b.date)-new Date(a.date));
+    
+    // Check if a debt payment was made and update the debt
+    if(type === 'ausgabe') {
+        userData.debts.forEach(d => {
+            if(name === `Rate: ${d.name}`) {
+                d.paid += amountEur;
+                if(d.paid >= d.total) {
+                    toast(`Schuld "${d.name}" vollständig abbezahlt!`, 'success');
+                    // Optional: remove recurring for this debt
+                    userData.recurring = userData.recurring.filter(r => r.name !== `Rate: ${d.name}`);
+                }
+            }
+        });
+    }
+
+    save(); renderAll(); if(!isAuto) { elem(`${type}Name`).value=''; elem(`${type}Betrag`).value=''; toast('Gebucht'); }
+}
+
+function quickAddExpense() {
+    const name=elem('quickName').value.trim(); const rawVal=elem('quickAmount').value.replace(',','.'); const val=parseFloat(rawVal); const curr=elem('quickCurrency').value;
+    if(!name||isNaN(val)) return toast('Daten fehlen', 'error');
+    let cat='Sonstiges'; if(userData.categories.Out.includes('Freizeit')) cat='Freizeit'; else if(userData.categories.Out.includes('Lebensmittel')) cat='Lebensmittel'; else if(userData.categories.Out.length>0) cat=userData.categories.Out[0];
+    const amountEur = convertToEur(val, curr);
+    userData.transaktionen.push({ id:Date.now(), date:todayStr(), name, amount:amountEur, cat, type:'ausgabe', currency:curr, originalAmount:val });
+    userData.transaktionen.sort((a,b)=>new Date(b.date)-new Date(a.date)); save(); renderAll(); elem('quickName').value=''; elem('quickAmount').value=''; toast(`-${formatMoney(amountEur)}`, 'success');
+}
+
+// --- RATEN ABBEZAHLER LOGIK ---
+function addDebt() { 
+    const name = elem('debtName').value; 
+    const total = parseFloat(elem('debtAmount').value); 
+    const rate = parseFloat(elem('debtRate').value);
+    const alreadyPaid = parseFloat(elem('debtPaid').value) || 0;
+
+    if(!name || isNaN(total) || isNaN(rate) || rate <= 0) return toast('Bitte alle Felder korrekt ausfüllen','error'); 
+    
+    const debtId = Date.now();
+    const newDebt = { id: debtId, name, total, paid: alreadyPaid, rate };
+    userData.debts.push(newDebt); 
+
+    // Automatisch als Fixkosten/Abo anlegen
+    userData.recurring.push({
+        id: debtId + 1,
+        name: `Rate: ${name}`,
+        amount: rate,
+        cat: 'Schuldentilgung'
+    });
+
+    save(); 
+    renderDebts(); 
+    renderRecurringList();
+    elem('debtName').value=''; elem('debtAmount').value=''; elem('debtRate').value=''; elem('debtPaid').value='0';
+    toast('Ratenzahlung aktiviert','success');
+}
+
+function removeDebt(id) {
+    if(!confirm('Ratenzahlung wirklich löschen? Der Fortschritt geht verloren.')) return;
+    const debt = userData.debts.find(d => d.id === id);
+    if(debt) {
+        userData.recurring = userData.recurring.filter(r => r.name !== `Rate: ${debt.name}`);
+    }
+    userData.debts = userData.debts.filter(d => d.id !== id);
+    save();
+    renderDebts();
+    renderRecurringList();
+}
+
+function renderDebts() { 
+    const c = elem('debtContainer'); 
+    c.innerHTML = ''; 
+    userData.debts.forEach(d => { 
+        const remaining = Math.max(0, d.total - d.paid);
+        const pct = Math.min(100, (d.paid / d.total) * 100); 
+        const monthsLeft = d.rate > 0 ? Math.ceil(remaining / d.rate) : '∞';
+        
+        const div = document.createElement('div'); 
+        div.className = 'card'; 
+        div.style.marginBottom = '10px'; 
+        div.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:start;">
+                <div>
+                    <strong>${d.name}</strong><br>
+                    <small style="color:var(--text-muted)">Rate: ${formatMoney(d.rate)} / Monat</small>
+                </div>
+                <button class="btn-trash" onclick="removeDebt(${d.id})"><i class="fas fa-trash-alt"></i></button>
+            </div>
+            <div class="budget-bar-bg" style="margin:12px 0 8px 0;">
+                <div class="budget-bar-fill bg-crit" style="width:${pct}%"></div>
+            </div>
+            <div style="display:flex; justify-content:space-between; font-size:12px;">
+                <span>${formatMoney(d.paid)} bezahlt</span>
+                <span>${formatMoney(remaining)} offen</span>
+            </div>
+            <div style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border-color); font-size:13px; font-weight:600; color:var(--primary);">
+                <i class="fas fa-clock"></i> Prognose: Noch ca. ${monthsLeft} Raten
+            </div>
+        `; 
+        c.appendChild(div); 
+    }); 
+}
+
+function generateCancellationPDF() { const n=elem('aboName').value; const i=elem('aboId').value; if(!n) return toast('Name fehlt','error'); const { jsPDF } = window.jspdf; const doc=new jsPDF(); doc.text(`Kündigung: ${n} (Kd-Nr: ${i})`, 20, 20); doc.text(`Hiermit kündige ich fristgerecht.\n\n${currentUser}`, 20, 40); doc.save('Kuendigung.pdf'); toast('PDF OK'); }
+
+function renderDashboard() { 
+    const r=elem('timeRangeFilter').value; 
+    const now=new Date(); 
+    let start=new Date(); start.setHours(0,0,0,0); 
+    let end=new Date(); end.setHours(23,59,59,999); 
+    if(r==='currentMonth') start.setDate(1); 
+    else if(r==='lastMonth') { start.setMonth(start.getMonth()-1); start.setDate(1); end=new Date(start.getFullYear(), start.getMonth()+1, 0); } 
+    else if(r==='year') { start.setMonth(0); start.setDate(1); } 
+    
+    const trans=userData.transaktionen.filter(t=>new Date(t.date)>=start && new Date(t.date)<=end); 
+    let inc=0, exp=0, cats={}; 
+    trans.forEach(t=>{ if(t.type==='einnahme') inc+=t.amount; else { exp+=t.amount; cats[t.cat]=(cats[t.cat]||0)+t.amount; } }); 
+    
+    elem('dashEinnahmen').innerText=formatMoney(inc); 
+    elem('dashAusgaben').innerText=formatMoney(exp); 
+    elem('dashKontostand').innerText=formatMoney(inc-exp); 
+    
+    updateFiJoScore(inc, exp);
+    updateCharts(cats,inc,exp); 
+    renderBudgets(trans, r); 
+}
+
+function updateFiJoScore(inc, exp) {
+    let score = 0;
+    if (inc > 0) {
+        const savingsRate = ((inc - exp) / inc) * 100;
+        if (savingsRate > 25) score += 50;
+        else if (savingsRate > 0) score += (savingsRate / 25) * 50;
+    }
+    const budgetCount = Object.keys(userData.budgets).length;
+    if (budgetCount > 0) score += 20;
+    if (userData.ziele.length > 0) score += 15;
+    if (userData.debts.length === 0) score += 15;
+    else score += 5;
+
+    score = Math.max(0, Math.min(100, Math.round(score)));
+    const ring = elem('fijoScoreRing');
+    ring.innerText = score;
+    if (score > 75) ring.style.color = "var(--success)", ring.style.borderTopColor = "var(--success)";
+    else if (score > 45) ring.style.color = "var(--warning)", ring.style.borderTopColor = "var(--warning)";
+    else ring.style.color = "var(--danger)", ring.style.borderTopColor = "var(--danger)";
+}
+
+function renderBudgets(trans, range) { const c=elem('budgetListContainer'); c.innerHTML=''; Object.keys(userData.budgets).forEach(cat=>{ let l=userData.budgets[cat]; if(range==='year') l*=12; const s=trans.filter(t=>t.cat===cat && t.type==='ausgabe').reduce((a,b)=>a+b.amount,0); const p=Math.min(100, (s/l)*100); const cls=p<75?'bg-ok':(p<100?'bg-warn':'bg-crit'); c.innerHTML+=`<div class="budget-item"><div class="budget-header"><span>${cat}</span><small>${formatMoney(s)} / ${formatMoney(l)}</small></div><div style="display:flex; gap:10px;"><div class="budget-bar-bg" style="flex-grow:1"><div class="budget-bar-fill ${cls}" style="width:${p}%"></div></div><button class="btn-trash" onclick="removeBudget('${cat}')"><i class="fas fa-trash-alt"></i></button></div></div>`; }); }
+function setBudget() { const c=elem('budgetCat').value, l=parseFloat(elem('budgetLimit').value); if(c&&l>0) { userData.budgets[c]=l; save(); renderDashboard(); } }
+function removeBudget(c) { delete userData.budgets[c]; save(); renderDashboard(); }
+
+function updateCharts(catData, inc, exp) { const ctxP=elem('ausgabenPieChart').getContext('2d'); if(chartPie) chartPie.destroy(); chartPie=new Chart(ctxP, { type:'doughnut', data:{ labels:Object.keys(catData), datasets:[{data:Object.values(catData), backgroundColor:['#2563eb','#0ea5e9','#10b981','#f59e0b','#ef4444'], borderWidth:0}] }, options:{ responsive:true, maintainAspectRatio:false } }); const ctxB=elem('budgetBarChart').getContext('2d'); if(chartBar) chartBar.destroy(); chartBar=new Chart(ctxB, { type:'bar', data:{ labels:['Cashflow'], datasets:[{label:'Ein', data:[inc], backgroundColor:'#10b981'},{label:'Aus', data:[exp], backgroundColor:'#ef4444'}] }, options:{ responsive:true, maintainAspectRatio:false } }); }
+
+function renderHaushalt() { const el=elem('einnahmenListe'); const al=elem('ausgabenListe'); el.innerHTML=''; al.innerHTML=''; userData.transaktionen.forEach(t=>{ const div=document.createElement('div'); div.className='trans-item'; div.innerHTML=`<div class="trans-info"><strong>${t.name}</strong><small>${t.cat} | ${t.date}</small></div><div><span class="trans-amount" style="color:${t.type==='einnahme'?'var(--success)':'var(--danger)'}">${t.type==='einnahme'?'+':'-'} ${formatMoney(t.amount)}</span> <button class="btn-ghost btn-sm" onclick="deleteTrans(${t.id})"><i class="fas fa-trash"></i></button></div>`; if(t.type==='einnahme') el.appendChild(div); else al.appendChild(div); }); }
+function deleteTrans(id) { if(confirm('Löschen?')) { userData.transaktionen=userData.transaktionen.filter(t=>t.id!==id); save(); renderAll(); } }
+
+function checkRecurringTransactions(force) { 
+    const m = getMonthStr(new Date()); 
+    if(userData.processedMonths.includes(m) && !force) return; 
+    
+    let c = 0; 
+    const existingNames = userData.transaktionen.filter(t => t.date.startsWith(m)).map(t => t.name); 
+    
+    userData.recurring.forEach(r => { 
+        if(!existingNames.includes(r.name)) { 
+            addTransaction('ausgabe', true, { name:r.name, amount:r.amount, category:r.cat }); 
+            c++; 
+        } 
+    }); 
+    
+    if(!userData.processedMonths.includes(m)) userData.processedMonths.push(m); 
+    save(); 
+    if(force) toast('Buchungen abgeglichen'); 
+}
+
+function addRecurring() { const n=elem('fixName').value, a=parseFloat(elem('fixBetrag').value), c=elem('fixKategorie').value; if(!n||isNaN(a)) return; userData.recurring.push({id:Date.now(), name:n, amount:a, cat:c}); save(); renderRecurringList(); checkRecurringTransactions(); elem('fixName').value=''; elem('fixBetrag').value=''; toast('Gespeichert'); }
+function deleteRecurring(id) { userData.recurring=userData.recurring.filter(r=>r.id!==id); save(); renderRecurringList(); }
+function renderRecurringList() { const c=elem('recurringList'); c.innerHTML=''; userData.recurring.forEach(r=>{ c.innerHTML+=`<div class="trans-item"><div class="trans-info"><strong>${r.name}</strong><small>${r.cat}</small></div><div><span style="color:var(--danger)">-${formatMoney(r.amount)}</span> <button class="btn-danger btn-sm" onclick="deleteRecurring(${r.id})">X</button></div></div>`; }); }
+
+function addZiel() { const name=elem('zielName').value; const t=parseFloat(elem('zielBetrag').value); const r=parseFloat(elem('zielRate').value); const start=parseFloat(elem('zielStart').value)||0; const auto=elem('zielAutoSave').checked; if(!name || !t) return toast('Fehler', 'error'); const z = { id:Date.now(), name, target:t, start, rate:r, startDate:todayStr(), autoSave:auto }; userData.ziele.push(z); if(auto && r>0) { userData.recurring.push({ id: Date.now()+1, name: `Sparziel: ${name}`, amount: r, cat: 'Sparen' }); } save(); renderZiele(); renderRecurringList(); elem('zielName').value=''; elem('zielBetrag').value=''; }
+function renderZiele() { const c=elem('zieleContainer'); c.innerHTML=''; userData.ziele.forEach(z=>{ const months=(new Date().getFullYear()-new Date(z.startDate).getFullYear())*12+(new Date().getMonth()-new Date(z.startDate).getMonth()); let curr=z.start+(Math.max(0,months)*z.rate); if(curr>z.target) curr=z.target; const p=Math.min(100, (curr/z.target)*100); c.innerHTML+=`<div class="card"><strong>${z.name}</strong><br><small>${formatMoney(curr)} / ${formatMoney(z.target)}</small><div class="budget-bar-bg"><div class="budget-bar-fill bg-ok" style="width:${p}%"></div></div></div>`; }); }
+
+function renderTemplates() { const t = [ {n:"Führerschein", i:"fa-car", a:2500, r:100}, {n:"Tech", i:"fa-laptop", a:1500, r:50}, {n:"Urlaub", i:"fa-plane", a:1000, r:80} ]; const c = elem('templatesContainer'); c.innerHTML=''; t.forEach(tmpl => { const d = document.createElement('div'); d.className='template-card'; d.innerHTML=`<i class="fas ${tmpl.i}"></i><div>${tmpl.n}</div>`; d.onclick=()=>{elem('zielName').value=tmpl.n; elem('zielBetrag').value=tmpl.a; elem('zielRate').value=tmpl.r;}; c.appendChild(d); }); }
+
+function refreshAllDropdowns() { fillSelect('einnahmeKategorie', userData.categories.In); fillSelect('ausgabeKategorie', userData.categories.Out); fillSelect('fixKategorie', userData.categories.Out); fillSelect('budgetCat', userData.categories.Out); }
+function fillSelect(id, arr) { const s=elem(id); if(!s)return; s.innerHTML=''; arr.forEach(i=>{ const o=document.createElement('option'); o.value=i; o.innerText=i; s.appendChild(o); }); }
+
+function addCustomCategory(t) { const id=t==='In'?'newCatIn':'newCatOut'; const v=elem(id).value.trim(); if(v && !userData.categories[t].includes(v)) { userData.categories[t].push(v); save(); refreshAllDropdowns(); renderCategoriesInSettings(); elem(id).value=''; } }
+function renderCategoriesInSettings() { const render = (t, cid) => { const c = elem(cid); c.innerHTML=''; userData.categories[t].forEach(cat => { const s = document.createElement('span'); s.className='cat-tag'; s.innerHTML = `${cat} <i class="fas fa-times" onclick="removeCat('${t}','${cat}')"></i>`; c.appendChild(s); }); }; render('In', 'listCatIn'); render('Out', 'listCatOut'); }
+function removeCat(t, c) { if(confirm('Löschen?')) { userData.categories[t]=userData.categories[t].filter(x=>x!==c); save(); refreshAllDropdowns(); renderCategoriesInSettings(); } }
+
+function exportData() { const d = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(userData)); const a = document.createElement('a'); a.href = d; a.download = `FiJo_${todayStr()}.json`; a.click(); }
+function importData(i) { const f=i.files[0]; if(!f) return; const r=new FileReader(); r.onload=(e)=>{try{userData=JSON.parse(e.target.result);save();location.reload();}catch(err){toast('Fehler','error');}}; r.readAsText(f); }
+
+function simulateCSVImport() { const txt=`01.05.2024;Rewe;-45.50\n02.05.2024;Gehalt;2500`; processCSV({files:[new Blob([txt])]}); }
+function processCSV(input) {
+    const file = input.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        const text = e.target.result;
+        const lines = text.split('\n');
+        let count = 0;
+        lines.forEach(line => {
+            const parts = line.split(';');
+            if(parts.length < 3) return;
+            let date = parts[0].trim();
+            let name = parts[1].trim();
+            let amount = parseFloat(parts[2].trim().replace('.','').replace(',','.'));
+            if(isNaN(amount)) return;
+            if(date.includes('.')) { const [d, m, y] = date.split('.'); date = `${y}-${m}-${d}`; }
+            let type = amount >= 0 ? 'einnahme' : 'ausgabe';
+            let cat = 'Sonstiges';
+            const nameL = name.toLowerCase();
+            if(nameL.includes('rewe')||nameL.includes('aldi')||nameL.includes('lidl')) cat='Lebensmittel';
+            else if(nameL.includes('tank')||nameL.includes('shell')) cat='Transport';
+            else if(nameL.includes('gehalt')) cat='Gehalt';
+            const exists = userData.transaktionen.some(t => t.date === date && t.name === name && Math.abs(t.amount - Math.abs(amount)) < 0.01);
+            if(!exists) {
+                userData.transaktionen.push({ id: Date.now()+Math.random(), date: date, name: name, amount: Math.abs(amount), cat: cat, type: type, currency: 'EUR', originalAmount: Math.abs(amount) });
+                count++;
+            }
+        });
+        if(count > 0) { userData.transaktionen.sort((a,b) => new Date(b.date) - new Date(a.date)); save(); renderAll(); toast(`${count} Buchungen importiert!`, 'success'); } else { toast('Keine neuen Daten.', 'info'); }
+    };
+    reader.readAsText(file);
+}
+
+function calcInterest() { const start=parseFloat(elem('invStart').value)||0, rate=parseFloat(elem('invRate').value)||0, interest=parseFloat(elem('invInterest').value)||0, years=parseFloat(elem('invYears').value)||0; let current=start, invested=start, labels=[], dataTotal=[], dataInvested=[]; for(let i=0;i<=years;i++){ labels.push('J'+i); dataTotal.push(current); dataInvested.push(invested); current=current*(1+interest/100)+(rate*12); invested+=(rate*12); } elem('invResultTotal').innerText=formatMoney(dataTotal[years]); elem('invResultInterest').innerText=formatMoney(dataTotal[years]-dataInvested[years]); renderInvestChart(labels, dataInvested, dataTotal); }
+function renderInvestChart(labels, inv, tot) { const ctx=elem('investChart').getContext('2d'); if(chartInvest) chartInvest.destroy(); chartInvest=new Chart(ctx, { type:'line', data:{labels, datasets:[{label:'Investiert', data:inv, borderColor:'#64748b', borderDash:[5,5]},{label:'Gesamt', data:tot, borderColor:'#2563eb', backgroundColor:'rgba(37,99,235,0.1)', fill:true}]}, options:{responsive:true, maintainAspectRatio:false} }); }
+
+function resetAllData() { if(confirm('Sicher? Alle Daten für diesen User werden gelöscht.')) { const all=JSON.parse(localStorage.getItem(KEYS.DATA)); delete all[currentUser]; localStorage.setItem(KEYS.DATA, JSON.stringify(all)); location.reload(); } }
+function switchTab(id, btn) { document.querySelectorAll('section').forEach(s=>s.style.display='none'); document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active')); elem(id+'Section').style.display='block'; btn.classList.add('active'); if(id==='dashboard') renderDashboard(); if(id==='invest') calcInterest(); }
+function renderAll() { renderDashboard(); renderHaushalt(); renderRecurringList(); renderZiele(); renderDebts(); renderTemplates(); }
+
+function installPWA() { if(deferredPrompt) { deferredPrompt.prompt(); deferredPrompt.userChoice.then(r=>{ if(r.outcome==='accepted') elem('installBtnContainer').style.display='none'; deferredPrompt=null; }); } }
+window.addEventListener('beforeinstallprompt', e=>{ e.preventDefault(); deferredPrompt=e; elem('installBtnContainer').style.display='flex'; });
+
+init();
+</script>
+</body>
+</html>
